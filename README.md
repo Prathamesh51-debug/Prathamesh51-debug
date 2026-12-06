@@ -2,7 +2,7 @@
 
 <p align="center" class="row"><a href="https://github.com/users/Prathamesh51-debug/contributions?from=2026-01-01&amp;to=2026-12-06"><img src="assets/calendar.svg" width="840" height="224" alt="Public contributions calendar, Jan 1–Dec 6 2026"></a></p>
 
-<p align="center" class="row"><a href="https://github.com/users/Prathamesh51-debug/contributions?from=2026-01-01&amp;to=2026-12-06"><img src="assets/monthly.svg" width="840" height="274" alt="Monthly contribution counts: 1,079 contributions, 102 active days, 19-day best streak, 17-day current streak as of Dec 6, 2026"></a></p>
+<p align="center" class="row"><a href="https://github.com/users/Prathamesh51-debug/contributions?from=2026-01-01&amp;to=2026-12-06"><img src="assets/monthly.svg" width="840" height="274" alt="Monthly contribution counts: 1,086 contributions, 102 active days, 19-day best streak, 17-day current streak as of Dec 6, 2026"></a></p>
 
 <p align="center" class="row"><a href="https://github.com/Prathamesh51-debug?tab=repositories"><img src="assets/track-1.svg" width="272" height="154" alt="Build: 6 featured systems"></a>
 <a href="https://github.com/Prathamesh51-debug/Agentic-Research-Engine"><img src="assets/track-2.svg" width="272" height="154" alt="Research: Hit@5 0.96 on 52 questions"></a>
