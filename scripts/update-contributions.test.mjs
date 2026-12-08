@@ -49,3 +49,26 @@ test('updates both cards and their README links while preserving the portfolio b
   assert.match(rendered.monthly, /prefers-reduced-motion:reduce/);
   assert.deepEqual(refreshCards(rendered, days), rendered);
 });
+
+test('fresh card URLs change only when their SVG content changes', () => {
+  const files = {
+    calendar: readFileSync(new URL('../assets/calendar.svg', import.meta.url), 'utf8'),
+    monthly: readFileSync(new URL('../assets/monthly.svg', import.meta.url), 'utf8'),
+    readme: readFileSync(new URL('../README.md', import.meta.url), 'utf8'),
+  };
+  const days = parseCalendar(day('2028-01-01', 7, 3) + day('2028-01-02', 1, 1), '2028-01-01', '2028-01-02');
+  const first = refreshCards(files, days);
+  const updated = refreshCards(first, [{ ...days[0], count: 8 }, days[1]]);
+  const url = (readme, card) => readme.match(new RegExp('src="([^"]+/assets/' + card + '\\.svg\\?v=[a-f0-9]{12})"'))?.[1];
+  for (const card of ['calendar', 'monthly']) {
+    assert.ok(url(first.readme, card));
+    assert.equal(url(first.readme, card), url(refreshCards(first, days).readme, card));
+  }
+  assert.notEqual(url(updated.readme, 'monthly'), url(first.readme, 'monthly'));
+  assert.notEqual(url(updated.readme, 'calendar'), url(first.readme, 'calendar'));
+  assert.match(first.calendar, /data-date="2028-01-02"/);
+  assert.match(first.calendar, />Mon<\/text>/);
+  assert.match(first.calendar, />Fri<\/text>/);
+  assert.match(first.calendar, /1 contribution on January 2, 2028/);
+});
+

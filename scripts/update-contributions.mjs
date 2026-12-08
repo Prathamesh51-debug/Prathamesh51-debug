@@ -1,11 +1,15 @@
+import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const USER = 'Prathamesh51-debug';
+const CARD_URL = 'https://raw.githubusercontent.com/' + USER + '/' + USER + '/main/assets/';
 const DAY = 86_400_000;
 const PALETTE = ['#eaf0fa', '#a4c6ff', '#6398fc', '#3373ed', '#1748c9'];
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DATE_FORMAT = new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' });
+const FULL_DATE_FORMAT = new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 const SHORT_DATE_FORMAT = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const MONTH_FORMAT = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' });
 
@@ -91,7 +95,12 @@ function replaceGroup(svg, id, contents) {
 
 function replaceDescription(svg, description) {
   svg = replaceOne(svg, /(<svg\b[^>]*\baria-label=")[^"]*(")/g, (_, open, close) => open + description + close);
-  return replaceOne(svg, /<title>[^<]*<\/title>/g, () => '<title>' + description + '</title>');
+  return replaceOne(svg, /(<svg\b[^>]*>\s*)<title>[^<]*<\/title>/g, (_, open) => open + '<title>' + description + '</title>');
+}
+
+function calendarLabel(x, y, label, anchor = 'start') {
+  return '<text x="' + x + '" y="' + y + '" text-anchor="' + anchor +
+    '" font-family="Arial,Helvetica,sans-serif" font-size="11" fill="#4b5f7a">' + label + '</text>';
 }
 
 function renderCalendar(svg, days, total) {
@@ -100,28 +109,32 @@ function renderCalendar(svg, days, total) {
   const year = end.getUTCFullYear();
   const firstWeekOffset = start.getUTCDay();
   const weeks = Math.ceil(((Date.UTC(year + 1, 0, 1) - +start) / DAY + firstWeekOffset) / 7);
-  const step = 792 / weeks;
+  const step = 772 / weeks;
   const months = [];
-  const cells = days.map(({ date, level }, index) => {
+  const weekdayLabels = WEEKDAYS.map((name, row) => calendarLabel(36, (62 + row * step + 9).toFixed(2), name, 'end'));
+  const cells = days.map(({ date, count, level }, index) => {
     const day = utc(date);
     const column = Math.floor((index + firstWeekOffset) / 7);
     const weekday = day.getUTCDay();
-    const x = 24 + column * step;
+    const x = 44 + column * step;
     const y = 62 + weekday * step;
     if (day.getUTCDate() === 1) {
       const label = MONTH_FORMAT.format(day);
-      months.push('<text x="' + Math.min(x, 792).toFixed(2) + '" y="52" font-family="Arial,Helvetica,sans-serif" font-size="11" fill="#4b5f7a">' + label + '</text>');
+      months.push(calendarLabel(Math.min(x, 792).toFixed(2), 52, label));
     }
     const animation = level ? ' active" style="animation-delay:' + (0.18 + column * 0.017 + weekday * 0.012).toFixed(3) + 's"' : '"';
     const size = (step - 3).toFixed(2);
-    return '<rect x="' + x.toFixed(2) + '" y="' + y.toFixed(2) + '" width="' + size + '" height="' + size + '" rx="1.7" fill="' + PALETTE[level] + '" class="dot' + animation + '/>';
+    const description = number(count) + (count === 1 ? ' contribution on ' : ' contributions on ') + FULL_DATE_FORMAT.format(day);
+    return '<rect data-date="' + date + '" x="' + x.toFixed(2) + '" y="' + y.toFixed(2) + '" width="' + size +
+      '" height="' + size + '" rx="1.7" fill="' + PALETTE[level] + '" class="dot' + animation +
+      '><title>' + description + '</title></rect>';
   });
   const description = 'Public GitHub contributions, ' + number(total) + ', ' +
     DATE_FORMAT.format(start) + ' through ' + DATE_FORMAT.format(end) + ', ' + year + '.';
   svg = replaceDescription(svg, description);
   svg = replaceText(svg, 'calendar-year', 'CONTRIBUTIONS / ' + year);
   svg = replaceText(svg, 'calendar-range', SHORT_DATE_FORMAT.format(start) + '–' + SHORT_DATE_FORMAT.format(end) + '  ·  Public GitHub calendar');
-  svg = replaceGroup(svg, 'calendar-months', months.join(''));
+  svg = replaceGroup(svg, 'calendar-months', months.concat(weekdayLabels).join(''));
   return replaceGroup(svg, 'calendar-days', cells.join(''));
 }
 
@@ -163,13 +176,20 @@ export function refreshCards(files, days) {
     ' active days, ' + stats.longest + '-day best streak, ' + stats.current + '-day current streak as of ' +
     SHORT_DATE_FORMAT.format(date) + ', ' + year;
   const link = calendarUrl(start, end).replace('&', '&amp;');
+  const calendar = renderCalendar(files.calendar, days, stats.total);
+  const monthly = renderMonthly(files.monthly, stats, date);
   let readme = files.readme;
-  for (const [asset, alt] of [['calendar', 'Public contributions calendar, ' + range], ['monthly', description]]) {
+  for (const [asset, svg, alt] of [['calendar', calendar, 'Public contributions calendar, ' + range], ['monthly', monthly, description]]) {
+    // The browser sees a new image URL only when the SVG content changes.
+    const version = createHash('sha256').update(svg).digest('hex').slice(0, 12);
+    const src = CARD_URL + asset + '.svg?v=' + version;
+    const previousHost = '(?:https://raw\\.githubusercontent\\.com/' + USER + '/' + USER + '/main/)?';
     const pattern = new RegExp('(<a href=")https://github\\.com/users/' + USER +
-      '/contributions\\?from=[\\d-]+&amp;to=[\\d-]+("><img src="assets/' + asset + '\\.svg"[^>]* alt=")[^"]*(")', 'g');
-    readme = replaceOne(readme, pattern, (_, a, b, c) => a + link + b + alt + c);
+      '/contributions\\?from=[\\d-]+&amp;to=[\\d-]+("><img src=")' + previousHost +
+      'assets/' + asset + '\\.svg(?:\\?v=[a-f0-9]{12})?("[^>]* alt=")[^"]*(")', 'g');
+    readme = replaceOne(readme, pattern, (_, a, b, c, d) => a + link + b + src + c + alt + d);
   }
-  return { readme, calendar: renderCalendar(files.calendar, days, stats.total), monthly: renderMonthly(files.monthly, stats, date) };
+  return { readme, calendar, monthly };
 }
 
 async function fetchCalendar(start, end) {

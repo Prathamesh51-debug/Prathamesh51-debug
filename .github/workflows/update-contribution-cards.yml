@@ -2,7 +2,10 @@ name: Update contribution cards
 
 on:
   schedule:
-    - cron: '47 1 * * *' # 07:17 in Asia/Kolkata
+    # Refresh in the morning and catch delayed runs or new activity later in the day.
+    - cron: '47 1 * * *'  # 07:17 IST
+    - cron: '13 7 * * *'  # 12:43 IST
+    - cron: '11 14 * * *' # 19:41 IST
   workflow_dispatch:
 
 permissions:
@@ -21,6 +24,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
 
       - name: Test and regenerate the contribution cards
         run: |
