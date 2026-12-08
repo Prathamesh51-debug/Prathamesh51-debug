@@ -4,7 +4,8 @@ import { pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const USER = 'Prathamesh51-debug';
-const CARD_URL = 'https://raw.githubusercontent.com/' + USER + '/' + USER + '/main/assets/';
+const RAW_REPO = 'https://raw.githubusercontent.com/' + USER + '/' + USER + '/';
+const RAW_REPO_PATTERN = 'https://raw\\.githubusercontent\\.com/' + USER + '/' + USER + '/';
 const DAY = 86_400_000;
 const PALETTE = ['#eaf0fa', '#a4c6ff', '#6398fc', '#3373ed', '#1748c9'];
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -182,14 +183,24 @@ export function refreshCards(files, days) {
   for (const [asset, svg, alt] of [['calendar', calendar, 'Public contributions calendar, ' + range], ['monthly', monthly, description]]) {
     // The browser sees a new image URL only when the SVG content changes.
     const version = createHash('sha256').update(svg).digest('hex').slice(0, 12);
-    const src = CARD_URL + asset + '.svg?v=' + version;
-    const previousHost = '(?:https://raw\\.githubusercontent\\.com/' + USER + '/' + USER + '/main/)?';
+    const previousHost = '(?:' + RAW_REPO_PATTERN + '(main|[a-f0-9]{40})/)?';
     const pattern = new RegExp('(<a href=")https://github\\.com/users/' + USER +
       '/contributions\\?from=[\\d-]+&amp;to=[\\d-]+("><img src=")' + previousHost +
-      'assets/' + asset + '\\.svg(?:\\?v=[a-f0-9]{12})?("[^>]* alt=")[^"]*(")', 'g');
-    readme = replaceOne(readme, pattern, (_, a, b, c, d) => a + link + b + src + c + alt + d);
+      'assets/' + asset + '\\.svg(?:\\?v=([a-f0-9]{12}))?("[^>]* alt=")[^"]*(")', 'g');
+    readme = replaceOne(readme, pattern, (_, a, b, previousRef, previousVersion, c, d) => {
+      const ref = previousRef && previousVersion === version ? previousRef : 'main';
+      const src = RAW_REPO + ref + '/assets/' + asset + '.svg?v=' + version;
+      return a + link + b + src + c + alt + d;
+    });
   }
   return { readme, calendar, monthly };
+}
+
+export function pinCardUrls(readme, revision) {
+  if (!/^[a-f0-9]{40}$/.test(revision)) throw new Error('Expected a full Git commit SHA');
+  // Publish a new URL only for cards that changed, and use the commit containing those exact bytes.
+  const pattern = new RegExp('(src=")' + RAW_REPO_PATTERN + 'main(/assets/(?:calendar|monthly)\\.svg\\?v=[a-f0-9]{12}")', 'g');
+  return readme.replace(pattern, (_, open, suffix) => open + RAW_REPO + revision + suffix);
 }
 
 async function fetchCalendar(start, end) {
@@ -227,5 +238,12 @@ async function main() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  await main();
+  if (process.argv[2] === '--pin') {
+    const readme = new URL('../README.md', import.meta.url);
+    const before = await readFile(readme, 'utf8');
+    const after = pinCardUrls(before, process.argv[3]);
+    if (before !== after) await writeFile(readme, after, 'utf8');
+  } else {
+    await main();
+  }
 }

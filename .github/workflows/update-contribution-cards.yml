@@ -36,12 +36,20 @@ jobs:
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          git add -- README.md assets/calendar.svg assets/monthly.svg
-          if git diff --cached --quiet; then
-            echo 'Contribution cards are already current.'
-            exit 0
-          fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'Refresh public GitHub contribution cards'
-          git push origin "HEAD:refs/heads/$DEFAULT_BRANCH"
+          start=$(git rev-parse HEAD)
+          git add -- assets/calendar.svg assets/monthly.svg
+          if ! git diff --cached --quiet; then
+            git commit -m 'Refresh public GitHub contribution cards'
+          fi
+          node scripts/update-contributions.mjs --pin "$(git rev-parse HEAD)"
+          git add -- README.md
+          if ! git diff --cached --quiet; then
+            git commit -m 'Publish refreshed profile card links'
+          fi
+          if [ "$start" = "$(git rev-parse HEAD)" ]; then
+            echo 'Contribution cards are already current.'
+          else
+            git push origin "HEAD:refs/heads/$DEFAULT_BRANCH"
+          fi

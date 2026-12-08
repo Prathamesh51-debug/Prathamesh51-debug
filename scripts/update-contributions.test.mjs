@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { parseCalendar, summarize, refreshCards } from './update-contributions.mjs';
+import { parseCalendar, summarize, refreshCards, pinCardUrls } from './update-contributions.mjs';
 
 function day(date, count, level) {
   return '<td id="day-' + date + '" data-level="' + level + '" data-date="' + date + '"></td>' +
@@ -64,6 +64,13 @@ test('fresh card URLs change only when their SVG content changes', () => {
     assert.ok(url(first.readme, card));
     assert.equal(url(first.readme, card), url(refreshCards(first, days).readme, card));
   }
+  const revision = 'a'.repeat(40);
+  const pinned = { ...first, readme: pinCardUrls(first.readme, revision) };
+  assert.deepEqual(refreshCards(pinned, days), pinned);
+  assert.equal(pinCardUrls(pinned.readme, 'b'.repeat(40)), pinned.readme);
+  const changed = refreshCards(pinned, [{ ...days[0], count: 8 }, days[1]]);
+  assert.equal(changed.readme, updated.readme);
+  assert.match(url(pinCardUrls(changed.readme, 'b'.repeat(40)), 'monthly'), new RegExp('/' + 'b'.repeat(40) + '/assets/'));
   assert.notEqual(url(updated.readme, 'monthly'), url(first.readme, 'monthly'));
   assert.notEqual(url(updated.readme, 'calendar'), url(first.readme, 'calendar'));
   assert.match(first.calendar, /data-date="2028-01-02"/);
