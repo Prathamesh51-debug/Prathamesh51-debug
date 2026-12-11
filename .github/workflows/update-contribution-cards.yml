@@ -2,11 +2,7 @@ name: Update contribution cards
 
 on:
   schedule:
-    # Refresh in the morning and catch delayed runs or new activity later in the day.
-    - cron: '47 1 * * *'  # 07:17 IST
-    - cron: '13 7 * * *'  # 12:43 IST
-    - cron: '11 14 * * *' # 19:41 IST
-  workflow_dispatch:
+    - cron: '47 1 * * *' # 07:17 IST
 
 permissions:
   contents: read
